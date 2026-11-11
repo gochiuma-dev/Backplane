@@ -4539,6 +4539,19 @@ ios.enterprise.registered = Registrado
 ios.enterprise.registered.muted = Registrado, alertas desactivadas
 ios.enterprise.expired = Sesión caducada o revocada
 mobile.crew.empty = Aún no hay bots ni salas. Los que crees aparecerán aquí.
+# ---- fork (cf-access): edge proxy headers, docs/FORK-CF-ACCESS.md ----
+fork.edge.head = CABECERAS DEL PROXY DE ACCESO
+fork.edge.note = Opcional. Para un hub detrás de un proxy de acceso (un token de servicio de Cloudflare Access). Solo se envían por https y solo a la dirección de este hub. Los valores se guardan cifrados en este dispositivo y no se vuelven a mostrar.
+fork.edge.name = Nombre de la cabecera
+fork.edge.value = Valor
+fork.edge.kept = Guardado (oculto). Déjalo en blanco para conservarlo.
+fork.edge.add = Añadir cabecera
+fork.edge.cf = Cloudflare Access
+fork.edge.bad = Un nombre o valor de cabecera no es válido.
+fork.edge.https = Las cabeceras solo se envían a una dirección https.
+fork.edge.button = Cabeceras
+fork.edge.title = Cabeceras para {hub}
+fork.edge.count = Cabeceras definidas: {n}
 # ---- end ----
 # the sidebar's sections (docs/ALWAYS-ON.md section 8): the hub's words, and the window's
 sidebar.sections.needs = Te necesita
