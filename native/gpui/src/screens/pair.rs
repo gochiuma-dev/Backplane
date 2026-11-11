@@ -4,12 +4,14 @@
 use crate::{i18n::trs, input::TextInput, pairing::{self, Invitation}, theme, Backplane};
 use gpui::{prelude::*, *};
 
-/* i18n-ok: a comment's words */ pub struct Ui { pub link: Entity<TextInput>, pub addr: Entity<TextInput>, pub code: Entity<TextInput>, pub repair: bool, pub status: String, pub busy: bool, pub ask: Option<Invitation>, /** opened from "Add a hub": the form can be left */ pub adding: bool, focus: bool, /** the right-click menu: which field (0 link, 1 address, 2 code) and where */ menu: Option<(usize, Point<Pixels>)>, subs: Vec<Subscription> }
+/* i18n-ok: a comment's words */ pub struct Ui { pub link: Entity<TextInput>, pub addr: Entity<TextInput>, pub code: Entity<TextInput>, pub repair: bool, pub status: String, pub busy: bool, pub ask: Option<Invitation>, /** opened from "Add a hub": the form can be left */ pub adding: bool, focus: bool, /** the right-click menu: which field (0 link, 1 address, 2 code) and where */ menu: Option<(usize, Point<Pixels>)>, subs: Vec<Subscription>, /** fork (cf-access): the edge proxy headers section is open, and its name and value rows */ pub edge_open: bool, pub edge: Vec<(Entity<TextInput>, Entity<TextInput>)> }
 
 fn field(hint: &str, cx: &mut Context<Backplane>) -> Entity<TextInput> { let h: SharedString = hint.to_string().into(); cx.new(|cx| TextInput::new(cx).hint(h).field()) }
 impl Ui {
     pub fn new(repair: bool, cx: &mut Context<Backplane>) -> Ui {
-        /* i18n-ok: example input, not words */ Ui { link: field("Paste a pairing link (…/pair#invite=…)", cx), addr: field("Hub address, e.g. https://desktop.tail9e0cf2.ts.net:8451", cx), code: field("Code", cx), repair, status: String::new(), busy: false, ask: None, adding: false, focus: true, menu: None, subs: vec![] }
+        // fork (cf-access): two rows, named for a Cloudflare Access service token; the names can be changed
+        /* i18n-ok: hints, drawn through trs where they are painted */ let edge = [crate::edge::CF_ID, crate::edge::CF_SECRET].map(|n| { let name = field("Header name", cx); name.update(cx, |i, cx| i.set(n.to_string(), cx)); (name, cx.new(|cx| TextInput::new(cx).hint("Value (blank keeps the saved one)".into()).secret().field())) }).into();
+        /* i18n-ok: example input, not words */ Ui { link: field("Paste a pairing link (…/pair#invite=…)", cx), addr: field("Hub address, e.g. https://desktop.tail9e0cf2.ts.net:8451", cx), code: field("Code", cx), repair, status: String::new(), busy: false, ask: None, adding: false, focus: true, menu: None, subs: vec![], edge_open: false, edge }
     }
 }
 /// What a rig reads of this screen (never a credential: a link's secret stays out of it).
@@ -67,6 +69,13 @@ pub fn cancel(this: &mut Backplane, cx: &mut Context<Backplane>) {
     cx.notify();
 }
 fn pair(this: &mut Backplane, i: Invitation, cx: &mut Context<Backplane>) {
+    // fork (cf-access): the rows typed go to this hub before the exchange, so /auth/enroll already carries them (edge.rs)
+    if let Some(ui) = &this.pair {
+        let rows: Vec<(String, String)> = ui.edge.iter().map(|(n, v)| (n.read(cx).content.to_string(), v.read(cx).content.to_string())).collect();
+        if ui.edge_open && rows.iter().any(|(_, v)| !v.trim().is_empty()) {
+            if let Err(e) = crate::edge::save(&i.origin, &rows) { note("refused", e); if let Some(ui) = &mut this.pair { ui.status = e.into() } cx.notify(); return }
+        }
+    }
     /* i18n-ok: status is English (the rig reads it), drawn through trs */ if let Some(ui) = &mut this.pair { ui.busy = true; ui.status = format!("Pairing with {}…", i.origin) }
     cx.notify();
     cx.spawn(async move |weak, cx| {
@@ -114,6 +123,26 @@ fn menu_do(this: &mut Backplane, i: usize, what: &str, window: &mut Window, cx: 
 /// Which field has the keyboard (0 link, 1 address, 2 code), for the Tab key and the focus ring.
 fn focused_field(ui: &Ui, window: &Window, cx: &App) -> Option<usize> { [&ui.link, &ui.addr, &ui.code].iter().position(|f| f.focus_handle(cx).is_focused(window)) }
 
+/// fork (cf-access): an edge header row's box, styled as the pairing fields; a click in it focuses it (no Paste menu: `boxed` indexes the three pairing fields)
+fn edge_box(this: &Entity<TextInput>, light: bool, cx: &mut Context<Backplane>) -> Div {
+    let c = |n: &str| theme::color(light, n);
+    let h = this.focus_handle(cx);
+    div().h(crate::scale::tpx(34.)).px_2().flex().items_center().bg(c("panel")).border_1().border_color(c("rule")).cursor_text()
+        .on_mouse_down(MouseButton::Left, move |_, window, cx| { window.focus(&h); cx.stop_propagation(); })
+        .child(this.clone())
+}
+/// fork (cf-access): "Edge proxy headers": closed, a toggle; open, the note and the name and value rows (values shown as `*`).
+fn edge_section(open: bool, rows: &[(Entity<TextInput>, Entity<TextInput>)], light: bool, cx: &mut Context<Backplane>) -> Div {
+    let c = |n: &str| theme::color(light, n);
+    let mut d = div().flex().flex_col().gap_2().child(div().id("pair-edge").flex().items_center().gap_1().cursor_pointer().text_size(px(12.)).text_color(c("dim"))
+        .child(crate::art::icon(if open { "chevron-down" } else { "chevron-right" }, 12., c("dim"))).child(trs("Edge proxy headers"))
+        .on_click(cx.listener(|this, _, _, cx| { if let Some(ui) = &mut this.pair { ui.edge_open = !ui.edge_open } cx.notify(); })));
+    if !open { return d }
+    d = d.child(div().text_size(px(11.)).text_color(c("dim")).child(trs("Optional, for a hub behind an access proxy (a Cloudflare Access service token). Sent only over https, only to this hub's own address. Kept in this device's settings folder, readable by you only.")));
+    for (n, v) in rows { d = d.child(div().flex().gap_2().child(edge_box(n, light, cx).w(crate::scale::tpx(190.))).child(edge_box(v, light, cx).flex_1())); }
+    d
+}
+
 pub fn view(this: &mut Backplane, light: bool, window: &mut Window, cx: &mut Context<Backplane>) -> (AnyElement, Vec<crate::script::CtlEntry>) {
     use crate::script::{Ctl, CtlEntry};
     let c = |n: &str| theme::color(light, n);
@@ -133,6 +162,7 @@ pub fn view(this: &mut Backplane, light: bool, window: &mut Window, cx: &mut Con
     let (link, addr, code) = (ui.link.clone(), ui.addr.clone(), ui.code.clone());
     let (focused, menu) = (focused_field(ui, window, cx), ui.menu);
     let mut col = div().w(crate::scale::tpx(560.)).flex().flex_col().gap_3();
+    let this_edge = (ui.edge_open, ui.edge.clone());
     let mut ctls = vec![];
     if let Some(i) = ask {
         col = col.child(div().text_size(crate::scale::tpx(18.)).child(trs("Pair with this hub?"))).child(div().text_size(crate::scale::tpx(13.)).child(i.origin.clone()))
@@ -147,6 +177,7 @@ pub fn view(this: &mut Backplane, light: bool, window: &mut Window, cx: &mut Con
             .child(boxed(&link, 0, focused == Some(0), light, cx))
             .child(div().text_size(crate::scale::tpx(12.)).text_color(c("dim")).child(trs("Or the hub's address and short code")))
             .child(div().flex().gap_2().child(boxed(&addr, 1, focused == Some(1), light, cx).flex_1()).child(boxed(&code, 2, focused == Some(2), light, cx).w(crate::scale::tpx(110.))))
+            .child(edge_section(this_edge.0, &this_edge.1, light, cx))
             /* i18n-ok: button labels drawn through trs in btn; ctl labels are what drivers press */ .child(div().flex().gap_2().child(btn("pair-go", "Pair", true, light).bg(c("accent")).text_color(c("on-accent")).on_click(cx.listener(|this, _, _, cx| go(this, cx))))
                 /* i18n-ok: button labels drawn through trs in btn; ctl labels are what drivers press */ .when(adding, |d| d.child(btn("pair-back", "Cancel", false, light).on_click(cx.listener(|this, _, _, cx| { this.pair = None; cx.notify(); })))));
         /* i18n-ok: button labels drawn through trs in btn; ctl labels are what drivers press */ ctls.push(ctl("pair:go", "Pair", Ctl::PairGo));
