@@ -6,11 +6,11 @@ use super::strokefont_data as data;
 
 pub struct Glyph { pub l: u32, pub r: u32, pub strokes: &'static [&'static [(u8, u8)]] }
 /// Stroke.glyph; beyond the core font's Latin-1 and Ω: the CJK ideographs from KiCad's newstroke font (strokefont_cjk.z) and CJK punctuation
-/// and full-width forms as their ASCII glyphs a full width wide; anything else is a box
+/// and full-width forms as their ASCII glyphs a full width wide; (fork) anything else from the rest of newstroke (kana, Greek, ...), else a box
 fn glyph(cp: u32) -> &'static Glyph {
     if cp < 256 { data::low(cp) } else if cp == 937 || cp == 8486 { &data::OHM }
     else if (CJK0..CJK1).contains(&cp) { cjk().get((cp - CJK0) as usize).and_then(|g| g.as_ref()).unwrap_or(&data::BOX) }
-    else { full().iter().find(|(c, _)| *c == cp).map(|(_, g)| g).unwrap_or(&data::BOX) }
+    else { full().iter().find(|(c, _)| *c == cp).map(|(_, g)| g).or_else(|| newstroke(cp)).unwrap_or(&data::BOX) }
 }
 const CJK0: u32 = 0x4E00;
 const CJK1: u32 = 0xA000;
@@ -47,6 +47,31 @@ fn full() -> &'static [(u32, Glyph)] {
         m.into_iter().map(|(c, a)| { let g = data::low(a); let l = ((g.l + g.r) / 2).saturating_sub(FULL / 2); (c, Glyph { l, r: l + FULL, strokes: g.strokes }) }).collect()
     })
 }
+
+// fork: the rest of KiCad's newstroke font (Japanese, CJK, Greek, ...; newstroke_glyphs.txt, GPL-2.0-or-later, see its .LICENSE), so
+// text past Latin-1 is drawn as KiCad draws it, not as boxes. Read once, on the first such character. A glyph is "<left><right>" then
+// "<x><y>" pairs with " R" lifting the pen, in Hershey's letters: a letter's code less 18 is this font's unit (data's own scale).
+static NEWSTROKE: &str = include_str!("newstroke_glyphs.txt");
+fn newstroke(cp: u32) -> Option<&'static Glyph> {
+    static G: std::sync::OnceLock<Vec<Option<Glyph>>> = std::sync::OnceLock::new();
+    G.get_or_init(|| NEWSTROKE.lines().map(parse_newstroke).collect()).get(cp.checked_sub(32)? as usize)?.as_ref()
+}
+fn parse_newstroke(s: &str) -> Option<Glyph> {
+    let b = s.as_bytes();
+    if b.len() < 2 || b.len() % 2 != 0 { return None }
+    let u = |c: u8| c.checked_sub(18);
+    let (l, r) = (u(b[0])? as u32, u(b[1])? as u32);
+    let mut strokes: Vec<&'static [(u8, u8)]> = vec![]; let mut cur: Vec<(u8, u8)> = vec![];
+    for p in b[2..].chunks(2) {
+        if p == b" R" { if !cur.is_empty() { strokes.push(Box::leak(std::mem::take(&mut cur).into_boxed_slice())) } continue }
+        cur.push((u(p[0])?, u(p[1])?));
+    }
+    if !cur.is_empty() { strokes.push(Box::leak(cur.into_boxed_slice())) }
+    if strokes.is_empty() && cp_blank(l, r) { return None }
+    Some(Glyph { l, r, strokes: Box::leak(strokes.into_boxed_slice()) })
+}
+/// An empty entry ("" or two letters and nothing drawn) is a character the font lacks only when it has no width either.
+fn cp_blank(l: u32, r: u32) -> bool { l >= r }
 
 #[derive(Clone, Copy)]
 struct Ch { cp: u32, bar: bool }
@@ -166,5 +191,17 @@ mod tests {
         assert!(boxed('\u{3400}') && boxed('\u{0E01}'));
         let ps = text_full("电阻：47KΩ", 0.0, 0.0, 1.0, 1.0, 0.1, 0.0, 0, 0, false, false);
         assert!(ps.len() > 20);
+    }
+}
+
+#[cfg(test)]
+mod newstroke_tests {
+    use super::*;
+    #[test] fn japanese_is_drawn_and_latin_is_as_before() {
+        for cp in [0x3042u32, 0x30a2, 0x65e5, 0x672c, 0x8a9e, 0xff08] { let g = glyph(cp); assert!(!std::ptr::eq(g, &data::BOX) && !g.strokes.is_empty() && g.r > g.l, "U+{cp:04X}"); }
+        // あ: "PfTI^H RYEXPZY ..." -> left P-18, right f-18, first stroke T,I -> ^,H
+        let a = glyph(0x3042); assert_eq!((a.l, a.r), (b'P' as u32 - 18, b'f' as u32 - 18)); assert_eq!(a.strokes[0], &[(b'T' - 18, b'I' - 18), (b'^' - 18, b'H' - 18)]);
+        assert!(std::ptr::eq(glyph(0x41), data::low(0x41)) && std::ptr::eq(glyph(937), &data::OHM), "Latin-1 and the ohm stay the hub's own");
+        assert!(std::ptr::eq(glyph(0x10000), &data::BOX), "past the font: a box");
     }
 }
