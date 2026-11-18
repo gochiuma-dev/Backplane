@@ -1972,4 +1972,10 @@ fn probed_models(installed: &[&str]) -> Value {
     let act = ask(&mut ws, 15, "sidebar.act", json!({"action":"row-move-project","value":format!("{cid2}\u{1f}p1")})).await;
     assert_eq!(act["ok"], true, "{act}");
     assert_eq!(ask(&mut ws, 16, "chats.list", json!({})).await["result"]["count"], 0);
+
+/// fork: a schematic's sheets (kicad/watch.rs `sheets`) reach a phone's socket, so its sheet picker has rows; other hub pushes still do not.
+#[test]
+fn a_phone_is_passed_a_schematics_sheets() {
+    assert!(ext::wants_value(&json!({"t":"sheets","root":"/p","slot":"","gen":"1","rows":"0\t0\troot\t/p/a.kicad_sch"})));
+    assert!(!ext::wants_value(&json!({"t":"thread","id":"t1"})));
 }
