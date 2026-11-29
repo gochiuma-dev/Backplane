@@ -79,6 +79,9 @@ Hooks: `screens/pair.rs` (the form's section, saved in `pair()`), `input.rs` (`s
 (`--features cef`, the version stamped to the upstream one). To use it, quit Backplane and replace `backplane-gpui.exe` in the install
 of the **same upstream version** (`%LOCALAPPDATA%\Backplane\builds\<version>\`); the CEF runtime beside it stays. An update of
 Backplane puts the upstream exe back.
+Each build of the branch `cf-access` is also attached to the prerelease `cf-v<upstream version>` (for example `cf-v0.16.4`) as
+`backplane-gpui-<version>-cf-windows-x64.zip`, so it can be fetched by link; the release notes name the commit and the exe's SHA-256.
+That release has no signed manifest, so the hub's updater passes it by.
 
 ## Japanese in mono text on Windows
 
