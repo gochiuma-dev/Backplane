@@ -1,6 +1,8 @@
 # Fork (cf-access, docs/FORK-CF-ACCESS.md): the desktop client (native/gpui) with edge proxy headers. The client's tests on Linux
 # (native/gpui/src/edge.rs among them), then backplane-gpui.exe for Windows built as the release builds it (feature cef), as an artifact
 # (a cf-v* tag also puts it on that release). It replaces backplane-gpui.exe in an install of the same upstream version.
+# A build of the branch cf-access (push or workflow_dispatch) also lands on the prerelease `cf-v<upstream version>`, replacing the zip there,
+# so Windows can fetch it by link. That release carries no manifest.json.sig, so the hub's updater (update/run.rs `signed`) never takes it.
 name: fork-desktop
 on:
   push:
@@ -77,3 +79,20 @@ jobs:
         run: |
           z="$RUNNER_TEMP/backplane-gpui-${{ steps.v.outputs.name }}-windows-x64.zip"
           gh release upload "$GITHUB_REF_NAME" "$z" --clobber || gh release create "$GITHUB_REF_NAME" "$z" --title "$GITHUB_REF_NAME" --notes "Edge proxy headers (docs/FORK-CF-ACCESS.md)." || gh release upload "$GITHUB_REF_NAME" "$z" --clobber
+      # the branch's build: one prerelease per upstream version, its zip under a fixed name and replaced by each later build of that version
+      - name: release (branch cf-access)
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/cf-access'
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          t="cf-v${{ steps.v.outputs.base }}"
+          z="$RUNNER_TEMP/backplane-gpui-${{ steps.v.outputs.name }}-windows-x64.zip"
+          f="$RUNNER_TEMP/backplane-gpui-${{ steps.v.outputs.base }}-cf-windows-x64.zip"; cp "$z" "$f"
+          sum=$(sha256sum "native/gpui/target/release/backplane-gpui.exe" | cut -d' ' -f1)
+          notes=$(printf 'Windows desktop client (backplane-gpui.exe) with edge proxy headers, for an install of upstream v%s.\nReplace backplane-gpui.exe in %%LOCALAPPDATA%%\\Backplane\\builds\\v%s\\ (docs/FORK-CF-ACCESS.md). An upstream update puts the upstream exe back.\n\nbuild=%s\ncommit=%s\nexe sha256=%s\n' \
+            "${{ steps.v.outputs.base }}" "${{ steps.v.outputs.base }}" "${{ steps.v.outputs.name }}" "$GITHUB_SHA" "$sum")
+          if gh release view "$t" >/dev/null 2>&1; then
+            gh release upload "$t" "$f" --clobber
+            gh release edit "$t" --notes "$notes" --prerelease
+          else
+            gh release create "$t" "$f" --target "$GITHUB_SHA" --prerelease --title "Windows client $t (fork of v${{ steps.v.outputs.base }})" --notes "$notes"
+          fi
