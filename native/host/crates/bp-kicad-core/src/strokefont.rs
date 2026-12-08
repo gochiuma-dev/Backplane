@@ -56,9 +56,11 @@ fn newstroke(cp: u32) -> Option<&'static Glyph> {
     static G: std::sync::OnceLock<Vec<Option<Glyph>>> = std::sync::OnceLock::new();
     G.get_or_init(|| NEWSTROKE.lines().map(parse_newstroke).collect()).get(cp.checked_sub(32)? as usize)?.as_ref()
 }
+/// newstroke's own box: what it puts where it has no glyph; such a character is the hub's box (data::BOX), as upstream's tests expect
+const NEWSTROKE_BOX: &str = "F^K[KFYFY[K[";
 fn parse_newstroke(s: &str) -> Option<Glyph> {
     let b = s.as_bytes();
-    if b.len() < 2 || b.len() % 2 != 0 { return None }
+    if b.len() < 2 || b.len() % 2 != 0 || s == NEWSTROKE_BOX { return None }
     let u = |c: u8| c.checked_sub(18);
     let (l, r) = (u(b[0])? as u32, u(b[1])? as u32);
     let mut strokes: Vec<&'static [(u8, u8)]> = vec![]; let mut cur: Vec<(u8, u8)> = vec![];
