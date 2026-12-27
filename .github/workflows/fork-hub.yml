@@ -39,7 +39,7 @@ jobs:
         run: |
           d="$RUNNER_TEMP/backplane-hub-${{ steps.v.outputs.name }}-darwin-arm64"; mkdir -p "$d"
           cp native/host/target/release/backplane-hub "$d/"; git rev-parse HEAD > "$d/COMMIT"
-          cp native/host/src/kicad/newstroke_glyphs.LICENSE docs/FORK-CF-ACCESS.md "$d/"
+          cp native/host/crates/bp-kicad-core/src/newstroke_glyphs.LICENSE docs/FORK-CF-ACCESS.md "$d/"
           (cd "$d" && shasum -a 256 backplane-hub > SHA256SUMS && ./backplane-hub --version 2>/dev/null | head -1 || true)
           (cd "$RUNNER_TEMP" && tar czf "backplane-hub-${{ steps.v.outputs.name }}-darwin-arm64.tar.gz" "$(basename "$d")")
       - uses: actions/upload-artifact@v4
