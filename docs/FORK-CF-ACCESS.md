@@ -88,8 +88,8 @@ Yu Gothic, Meiryo), after which DirectWrite's own system fallback still applies.
 
 ## Hub: Japanese and other text in schematics and boards
 
-The hub draws a design's text itself (`native/host/src/kicad/strokefont.rs`), with Hershey glyphs for Latin-1 and a box for everything
-else, so Japanese came out as boxes on every client. The fork adds the rest of KiCad's newstroke font: `kicad/newstroke_glyphs.txt`
+The hub draws a design's text itself (`native/host/crates/bp-kicad-core/src/strokefont.rs` since 0.17; `native/host/src/kicad/` before), with Hershey glyphs for Latin-1 and a box for everything
+else, so Japanese came out as boxes on every client. The fork adds the rest of KiCad's newstroke font: `newstroke_glyphs.txt` beside it
 (one glyph a line, line n for U+0020 + n, extracted unchanged from KiCad 9.0's `common/newstroke_font.cpp`; **GPL-2.0-or-later**,
 notice in `newstroke_glyphs.LICENSE`), read once on the first such character. Latin-1 and the ohm sign stay the hub's own glyphs.
 To regenerate: take every string literal of `newstroke_font[]` in order, C escapes undone, one a line.
