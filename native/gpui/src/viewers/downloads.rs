@@ -205,7 +205,9 @@ fn once(src: &Source, url: &str, part: &Path, p: &Plan, have: &mut u64, etag: &m
     let again = |e: std::io::Error| Step::Again(e.to_string());
     let mut s = crate::pairing::open(&src.addr, src.tls).map_err(again)?;
     s.set_timeouts(std::time::Duration::from_secs(60)).map_err(again)?;
-    s.write_all(request(&src.addr, &src.token, url, p).as_bytes()).map_err(again)?;
+    // fork (cf-access): an edge proxy's headers (edge.rs), only over TLS to this hub's own address; this request follows no redirect
+    let req = request(&src.addr, &src.token, url, p).replacen("\r\n", &format!("\r\n{}", crate::edge::lines(&src.addr, src.tls)), 1);
+    s.write_all(req.as_bytes()).map_err(again)?;
     let mut buf = vec![0u8; 256 << 10]; let mut got: Vec<u8> = Vec::new();
     /* i18n-ok: English kept, drawn through trs */
     let (h, at) = loop {

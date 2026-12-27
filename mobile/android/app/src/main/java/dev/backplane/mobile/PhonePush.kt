@@ -176,7 +176,8 @@ class PhoneMessaging : FirebaseMessagingService() {
 class PendingPush(private val app: Context, params: WorkerParameters) : Worker(app, params) {
     override fun doWork(): Result {
         AppSettings.init(app)
-        val http = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).build()
+        EdgeHeaders.init(app)   // fork (cf-access): this worker may run before the app has
+        val http = OkHttpClient.Builder().connectTimeout(6, TimeUnit.SECONDS).readTimeout(10, TimeUnit.SECONDS).followRedirects(false).followSslRedirects(false).apply(EdgeHeaders::wire).build()
         try {
             return sync(http)
         } finally {
@@ -255,7 +256,8 @@ class ApprovalAction : android.content.BroadcastReceiver() {
         Thread {
             try {
                 val latch = CountDownLatch(1)
-                val socket = OkHttpClient().newWebSocket(request.build(), object : WebSocketListener() {
+                EdgeHeaders.init(app)   // fork (cf-access): the hub behind an access proxy; the socket follows no redirect
+                val socket = OkHttpClient.Builder().followRedirects(false).followSslRedirects(false).apply(EdgeHeaders::wire).build().newWebSocket(request.build(), object : WebSocketListener() {
                     override fun onMessage(webSocket: WebSocket, text: String) {
                         val data = runCatching { JSONObject(text) }.getOrNull() ?: return
                         if (data.optString("t") == "hello") {

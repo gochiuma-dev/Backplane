@@ -97,7 +97,7 @@ pub fn request(t: &Target, url: &str) -> String {
     } else {
         /* i18n-ok: HTTP auth header */ format!("Authorization: Bearer {}\r\n", t.token)
     };
-    /* i18n-ok: file signatures and an HTTP request */ format!("GET {url} HTTP/1.1\r\nHost: {}\r\n{auth}Connection: close\r\n\r\n", t.addr)
+    /* i18n-ok: file signatures and an HTTP request */ format!("GET {url} HTTP/1.1\r\nHost: {}\r\n{auth}{}Connection: close\r\n\r\n", t.addr, crate::edge::lines(&t.addr, t.tls))   // fork (cf-access): the edge headers
 }
 
 /// Split an HTTP response into (status, body); None when it is not a complete head.

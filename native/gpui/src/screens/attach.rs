@@ -38,8 +38,8 @@ pub fn head(t: &Target, thread: &str, key: &str, name: &str, len: u64) -> String
     } else {
         /* i18n-ok: HTTP auth header */ format!("Authorization: Bearer {}\r\n", t.token)
     };
-    /* i18n-ok: an HTTP request */ format!("POST /attach?thread={}&key={}&name={} HTTP/1.1\r\nHost: {}\r\n{auth}Content-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-        enc(thread), enc(key), enc(name), t.addr, len)
+    /* i18n-ok: an HTTP request */ format!("POST /attach?thread={}&key={}&name={} HTTP/1.1\r\nHost: {}\r\n{auth}{}Content-Type: application/octet-stream\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        enc(thread), enc(key), enc(name), t.addr, crate::edge::lines(&t.addr, t.tls), len)   // fork (cf-access): {} the edge headers
 }
 
 /// The body of an HTTP response, de-chunked when the reply is `Transfer-Encoding: chunked`.

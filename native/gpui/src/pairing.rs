@@ -152,8 +152,8 @@ pub fn name() -> String {
     /* i18n-ok: the device name sent to the hub */ if host.is_empty() { format!("{os} desktop") } else { format!("{os} desktop - {host}") }
 }
 pub fn enroll_request(i: &Invitation, name: &str) -> String {
-    let (addr, _) = host_port(&i.origin);
-    /* i18n-ok: an HTTP request */ format!("POST /auth/enroll HTTP/1.1\r\nHost: {addr}\r\nAuthorization: Bearer {}\r\nX-Backplane-Client: native\r\nX-Backplane-Name: {name}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", i.secret)
+    let (addr, tls) = host_port(&i.origin); let edge = crate::edge::lines(&addr, tls);   // fork (cf-access)
+    /* i18n-ok: an HTTP request */ format!("POST /auth/enroll HTTP/1.1\r\nHost: {addr}\r\n{edge}Authorization: Bearer {}\r\nX-Backplane-Client: native\r\nX-Backplane-Name: {name}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n", i.secret)
 }
 /// The credential in the hub's answer, or what to say. Only a 200 counts: a redirect is never followed, so a link cannot send the secret on.
 pub fn enroll_answer(status: u16, body: &[u8]) -> Result<String, String> {
@@ -181,7 +181,8 @@ fn get(origin: &str, path: &str, token: Option<&str>) -> u16 {
     /* i18n-ok: an HTTP header */ let auth = token.map_or(String::new(), |t| format!("Authorization: Bearer {t}\r\n"));
     let run = || -> io::Result<Vec<u8>> {
         let mut s = open(&addr, tls)?; s.set_timeouts(Duration::from_secs(4))?;
-        /* i18n-ok: an HTTP request */ s.write_all(format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\n{auth}X-Backplane-Client: native\r\nConnection: close\r\n\r\n").as_bytes())?;
+        let edge = crate::edge::lines(&addr, tls);   // fork (cf-access)
+        /* i18n-ok: an HTTP request */ s.write_all(format!("GET {path} HTTP/1.1\r\nHost: {addr}\r\n{auth}{edge}X-Backplane-Client: native\r\nConnection: close\r\n\r\n").as_bytes())?;
         let mut b = Vec::new(); s.take(65536).read_to_end(&mut b)?; Ok(b)
     };
     run().ok().and_then(|b| crate::screens::images::split(&b).map(|(st, _)| st)).unwrap_or(0)

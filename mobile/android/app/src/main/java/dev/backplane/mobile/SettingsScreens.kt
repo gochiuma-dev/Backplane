@@ -425,6 +425,7 @@ internal fun SettingsSubScreen(
     val scroll = rememberScrollState()
     var activeHighlight by remember(section, highlightRow) { mutableStateOf(highlightRow) }
     var forgetKey by remember { mutableStateOf<String?>(null) }
+    var edgeLink by remember { mutableStateOf<String?>(null) }   // fork (cf-access): the hub whose edge headers are being edited
     var enterpriseAdvOpen by rememberSaveable { mutableStateOf(highlightRow == "diagnostics") }
     var aboutAdvOpen by rememberSaveable { mutableStateOf(highlightRow == "diagnostics") }
     val anchors = remember(section) { mutableMapOf<String, BringIntoViewRequester>() }
@@ -589,6 +590,18 @@ internal fun SettingsSubScreen(
                         DLine()
                         SettingsRow(Msg.native_settings_hubs) {
                             DMono("${keys.size}", dcs.onSurfaceVariant, 12)
+                        }
+                    }
+
+                    // fork (cf-access): each paired hub's edge proxy headers (EdgeHeadersView.kt)
+                    if (keys.isNotEmpty()) {
+                        SettingsCard(Msg.fork_edge_head) {
+                            keys.forEachIndexed { i, k ->
+                                SettingsRow(title = DataClient.hubLabel(k)) {
+                                    DBtn(Msg.fork_edge_button, false, small = true, modifier = Modifier.testTag("settings.hub.edge.$k")) { edgeLink = DataClient.links.firstOrNull { Pairing.key(it) == k } }
+                                }
+                                if (i < keys.lastIndex) DLine()
+                            }
                         }
                     }
 
@@ -944,6 +957,7 @@ internal fun SettingsSubScreen(
         }
     }
 
+    edgeLink?.let { l -> EdgeHubDialog(l) { edgeLink = null } }
     forgetKey?.let { k ->
         AlertDialog(
             shape = dShapeDialog,

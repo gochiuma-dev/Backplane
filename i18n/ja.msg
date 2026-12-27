@@ -5055,6 +5055,24 @@ mobile.enterprise.err.wake = Cloud Hub を起動できませんでした
 mobile.enterprise.err.notyours = その Cloud Hub はあなたに割り当てられていません
 mobile.enterprise.push.note = この電話の通知はこのアカウントに登録されます。
 mobile.enterprise.cloud = Cloud Hub
+# ---- fork (cf-access): edge proxy headers, docs/FORK-CF-ACCESS.md ----
+fork.edge.head = 中継プロキシのヘッダ
+fork.edge.note = 任意。アクセス制御のプロキシの奥にあるハブ向け（Cloudflare Access のサービストークンなど）。https で、このハブ自身のアドレスにだけ送ります。値はこの端末に暗号化して保存し、二度と表示しません。
+fork.edge.name = ヘッダ名
+fork.edge.value = 値
+fork.edge.kept = 保存済み（非表示）。空欄のままなら変えません。
+fork.edge.add = ヘッダを足す
+fork.edge.cf = Cloudflare Access
+fork.edge.bad = ヘッダ名か値が正しくありません。
+fork.edge.https = ヘッダは https のアドレスにだけ送ります。
+fork.edge.button = ヘッダ
+fork.edge.title = {hub} のヘッダ
+fork.edge.count = 設定済みのヘッダ: {n}
+fork.edge.desk.head = 中継プロキシのヘッダ
+fork.edge.desk.note = 任意。アクセス制御のプロキシの奥にあるハブ向け（Cloudflare Access のサービストークンなど）。https で、このハブ自身のアドレスにだけ送ります。この端末の設定フォルダに、あなただけが読める形で保存します。
+fork.edge.desk.keep = 値（空欄なら保存済みのまま）
+fork.edge.desk.https = 中継プロキシのヘッダは https のアドレスにだけ送ります。
+fork.edge.desk.save = ヘッダをここに保存できませんでした。
 # ---- end ----
 # the sidebar's sections (docs/ALWAYS-ON.md section 8): the hub's words, and the window's
 sidebar.sections.needs = 要対応

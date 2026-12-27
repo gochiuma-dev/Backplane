@@ -21,7 +21,9 @@ object DataClient {
     enum class Conn { OFFLINE, CONNECTING, ONLINE }
     private lateinit var app: Context
     internal val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
-    private val http: OkHttpClient by lazy { OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).build() }
+    private val http: OkHttpClient by lazy { OkHttpClient.Builder().pingInterval(20, TimeUnit.SECONDS).readTimeout(0, TimeUnit.SECONDS).apply(EdgeHeaders::wire).build() }
+    // fork (cf-access): the socket follows no redirect, so its edge headers stay with the hub (EdgeHeaders)
+    private val wsHttp: OkHttpClient by lazy { http.newBuilder().followRedirects(false).followSslRedirects(false).build() }
 
     var conn by mutableStateOf(Conn.OFFLINE); private set
     var failure by mutableStateOf(""); private set
@@ -215,6 +217,7 @@ object DataClient {
         coldStartMs = android.os.SystemClock.elapsedRealtime()
         wakeStartMs = coldStartMs
         app = ctx.applicationContext
+        EdgeHeaders.init(app)
         val saved = JSONObject(prefs().getString("privacy.streamer", "{}") ?: "{}")
         choices = saved.keys().asSequence().associateWith { key ->
             val value = saved.getJSONObject(key)
@@ -236,6 +239,7 @@ object DataClient {
     // ---- pairing
     fun pair(text: String) {
         val inv = Pairing.invitation(text)
+        if (!EdgeHeaders.commitPending(inv?.origin ?: text)) { pairingError = Msg.fork_edge_bad; return }
         if (inv != null) {
             if (pairingBusy) return
             pairingBusy = true; pairingError = Msg.android_connecting
@@ -282,6 +286,7 @@ object DataClient {
         val current = Pairing.key(link ?: "") == key
         cacheFile(key).delete()
         if (this::snapCache.isInitialized) snapCache.deleteHub(key)
+        links.filter { Pairing.key(it) == key }.forEach(EdgeHeaders::forget)
         save(HubList.forget(links, key) { Pairing.key(it) })
         if (key == homeKey) { setHome(""); if (onHome) { leaveHome(); close(); reset(); loadCache(); connect() } }
         if (!current) return
@@ -292,6 +297,7 @@ object DataClient {
     var pairEpoch by mutableStateOf(0); private set
     // forgets the hub and everything a pairing attempt left: a revoked mark, the last message, a pending question
     fun unpair() {
+        EdgeHeaders.clear()
         for (l in links) { Pairing.key(l)?.let { cacheFile(it).delete(); if (this::snapCache.isInitialized) snapCache.deleteHub(it) } }
         legacyCacheFile().delete()
         if (this::snapCache.isInitialized) snapCache.clearAll()
@@ -351,7 +357,7 @@ object DataClient {
         }
         // Create OkHttpClient / open socket off the main thread so cold-launch frame 0 never stalls on TLS/SSLContext init.
         scope.launch(Dispatchers.IO) {
-            val socket = http.newWebSocket(req, listener)
+            val socket = wsHttp.newWebSocket(req, listener)   // fork (cf-access): no redirect
             withContext(Dispatchers.Main.immediate) {
                 if (g == gen) ws = socket else socket.cancel()
             }
@@ -589,7 +595,7 @@ object DataClient {
         } finally { offerBusy = false }
     }
     private fun offerDone(id: String, ok: Boolean) { offersDone += id; scope.launch { runCatching { call("hub.offer.done", JSONObject().put("id", id).put("ok", ok)) } } }
-    private val probe: OkHttpClient by lazy { OkHttpClient.Builder().callTimeout(6, TimeUnit.SECONDS).build() }
+    private val probe: OkHttpClient by lazy { OkHttpClient.Builder().callTimeout(6, TimeUnit.SECONDS).apply(EdgeHeaders::wire).build() }   // fork (cf-access): an offered or home hub behind the access proxy answers too
     /** the same device token at the offered hub: kept only once that hub takes it */
     private suspend fun takes(l: String) = withContext(Dispatchers.IO) {
         val r = probe.newCall(Request.Builder().url(Pairing.http(l, "/client/capabilities", token = false) ?: throw Exception("no address")).header("Authorization", "Bearer " + (Pairing.token(l) ?: "")).header("X-Backplane-Client", "native").build()).execute()

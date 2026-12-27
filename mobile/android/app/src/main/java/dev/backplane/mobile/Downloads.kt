@@ -87,7 +87,7 @@ internal fun downloadFolderTail(folder: String): String {
 object Downloads {
     val rows = mutableStateListOf<DownloadRow>()
     private val jobs = HashMap<String, Job>()
-    private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).build()
+    private val http = OkHttpClient.Builder().connectTimeout(20, TimeUnit.SECONDS).readTimeout(60, TimeUnit.SECONDS).apply(EdgeHeaders::wire).build()   // fork (cf-access): the hub's files, behind the access proxy too
     private var ctx: Context? = null
     private const val BUF = 256 shl 10
 

@@ -480,9 +480,13 @@ pub fn open_binary(
 
     let url = format!("{}{down_url}", target.base());
     let token = target.token.clone();
+    let edge = crate::edge::headers(&target.addr, target.tls);   // fork (cf-access): an edge proxy's headers, only over TLS to this hub
     cx.spawn(async move |weak, cx| {
         let res = cx.background_executor().spawn(async move {
-            let mut req = ureq::get(&url).timeout(std::time::Duration::from_secs(15));
+            // fork (cf-access): with edge headers the request follows no redirect, so they stay with the hub
+            let agent = if edge.is_empty() { ureq::agent() } else { ureq::AgentBuilder::new().redirects(0).build() };
+            let mut req = agent.get(&url).timeout(std::time::Duration::from_secs(15));
+            for (n, v) in &edge { req = req.set(n, v); }
             if !token.is_empty() {
                 req = req.set("Authorization", &format!("Bearer {token}")); // i18n-ok: HTTP auth header
             }

@@ -880,6 +880,8 @@ fn ws_request(hub:&str,token:&str)->Result<tokio_tungstenite::tungstenite::hands
     let url=format!("{}/ws?view=1&mobile=1&z=deflate&up=1&upv=2&dict={}",hub.trim_end_matches('/'),wire::view_keys::version());
     let mut req=url.into_client_request()?;
     /* i18n-ok: HTTP auth header */ req.headers_mut().insert(AUTHORIZATION,HeaderValue::from_str(&format!("Bearer {}",token.trim()))?);
+    // fork (cf-access): an edge proxy's headers on the upgrade (edge.rs); the socket follows no redirect
+    for (n,v) in crate::edge::for_url(hub) {req.headers_mut().insert(tokio_tungstenite::tungstenite::http::HeaderName::from_bytes(n.as_bytes())?,HeaderValue::from_str(&v)?);}
     Ok(req)
 }
 async fn session(config:&Config,commands:&mut mpsc::Receiver<Command>,queued:&mut VecDeque<Command>,events:&async_channel::Sender<Event>,v:&mut View,back:Option<String>)->Result<SessionEnd> {

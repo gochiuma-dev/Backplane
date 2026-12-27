@@ -313,7 +313,7 @@ private object MdPics {
     val cache = object : LruCache<String, ImageBitmap>(12 shl 20) {
         override fun sizeOf(key: String, value: ImageBitmap) = value.width * value.height * 4
     }
-    val http = okhttp3.OkHttpClient()
+    val http = okhttp3.OkHttpClient.Builder().apply(EdgeHeaders::wire).build()   // fork: only the paired https hub's own address gets them
     suspend fun load(url: String, tid: String?): ImageBitmap? {
         cache.get(url)?.let { return it }
         val bytes = withContext(Dispatchers.IO) {

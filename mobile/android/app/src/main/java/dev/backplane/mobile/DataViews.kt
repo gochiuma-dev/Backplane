@@ -458,6 +458,7 @@ private fun PairScreen(onDemo: (() -> Unit)? = null) {
             if (onDemo != null) DBtn(Msg.native_demo_try, false, !DataClient.pairingBusy, Modifier.testTag("pair.demo"), onClick = onDemo)
         }
         if (scan.note.isNotEmpty()) { Spacer(Modifier.height(8.dp)); ScanNote(scan) }
+        EdgePairSection(DataClient.pairEpoch)
         // revoked: the other paired hubs are one tap away
         val others = DataClient.links.drop(1).mapNotNull { Pairing.key(it) }
         if (DataClient.needsRepair && others.isNotEmpty()) {
